@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Interview Coach</title>
+    <style>
+        /* [스타일] 기존 스타일 유지 */
+        :root {
+            --primary-color: #1a237e;
+            --accent-color: #2979ff;
+            --bg-color: #f8f9fa;
+            --text-color: #333;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .form-section, #result-area {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            margin-bottom: 2rem;
+        }
+
+        #result-area {
+            display: none;
+            border-top: 5px solid var(--accent-color);
+        }
+
+        .form-group { margin-bottom: 1.2rem; }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        input[type="text"], textarea, input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        textarea { height: 150px; resize: vertical; }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 1.5rem; }
+
+        button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-primary:hover { background-color: var(--accent-color); }
+        .btn-secondary { background-color: #e0e0e0; color: #333; }
+        .btn-secondary:hover { background-color: #d5d5d5; }
+
+        .status-bar {
+            background: #e3f2fd;
+            color: var(--primary-color);
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .interactive-list li {
+            padding: 15px;
+            margin-bottom: 10px;
+            background-color: #f1f8ff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .interactive-list li:hover {
+            background-color: #dcefff;
+            transform: translateY(-2px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-color: var(--accent-color);
+        }
+
+        .interactive-list li::before { content: "💬 "; }
+
+        /* [팝업창 스타일] */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-box {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            animation: slideUp 0.3s ease-out;
+            max-height: 90vh; /* 화면 꽉 차지 않게 */
+            overflow-y: auto; /* 내용 길면 스크롤 */
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-question {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+
+        /* [추가] 팝업 내부 결과창 스타일 */
+        #modalResult {
+            display: none; /* 초기엔 숨김 */
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid #ddd;
+        }
+
+        .mini-score {
+            font-size: 2rem;
+            color: var(--accent-color);
+            font-weight: bold;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .feedback-text {
+            font-size: 0.95rem;
+            color: #555;
+            line-height: 1.5;
+        }
+        
+        /* 로딩 스피너 (팝업용) */
+        .mini-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--accent-color);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>AI Smart Interview Coach</h1>
+        <p>API 연동형 면접 분석 서비스</p>
+    </header>
+
+    <div class="container">
+        <div class="form-section">
+            <div class="form-group">
+                <label>지원자 이름 (Nickname)</label>
+                <input type="text" id="nickname" placeholder="이름을 입력하세요">
+            </div>
+            <div class="form-group">
+                <label>지원 직무 (Specialty)</label>
+                <input type="text" id="job" placeholder="예: 백엔드 개발자, 마케터">
+            </div>
+            <div class="form-group">
+                <label>자기소개서 / 면접 답변 (Detail)</label>
+                <textarea id="content" placeholder="분석할 내용을 입력하세요..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>이력서/포트폴리오 이미지 (Optional)</label>
+                <input type="file" id="profileImg">
+            </div>
+            <div class="btn-group">
+                <button class="btn-secondary" onclick="resetForm()">초기화</button>
+                <button class="btn-primary" onclick="register()">분석 신청 (Register)</button>
+            </div>
+        </div>
+
+        <div id="result-area">
+            <div class="status-bar" id="status-text">Ready: 대기 중...</div>
+            <h3 id="result-title">AI 분석 결과</h3>
+            <div id="result-content"></div>
+        </div>
+    </div>
+
+    <div id="answerModal" class="modal-overlay">
+        <div class="modal-box">
+            <div id="modalQuestionText" class="modal-question">질문 내용</div>
+            
+            <div id="modalInputArea">
+                <label>나의 답변:</label>
+                <textarea id="modalAnswerInput" placeholder="답변을 입력하면 AI가 즉시 평가해드립니다." style="height: 120px;"></textarea>
+                <div class="btn-group">
+                    <button class="btn-secondary" onclick="closeModal()">닫기</button>
+                    <button class="btn-primary" onclick="evaluateAnswer()">답변 평가 받기</button>
+                </div>
+            </div>
+
+            <div id="modalLoading" style="display:none; text-align:center;">
+                <div class="mini-spinner"></div>
+                <p>답변을 분석 중입니다...</p>
+            </div>
+
+            <div id="modalResult">
+                <h4 style="margin:0 0 10px 0;">🎯 답변 분석 리포트</h4>
+                <div class="mini-score" id="modalScore">92점</div>
+                <div class="feedback-text" id="modalFeedback">
+                    </div>
+                <div class="btn-group">
+                    <button class="btn-secondary" onclick="retryAnswer()">다시 답변하기</button>
+                    <button class="btn-primary" onclick="closeModal()">완료</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SERVER_URL = ""; 
+
+        // 메인 분석 함수
+        async function register() {
+            const nickname = document.getElementById('nickname').value;
+            const job = document.getElementById('job').value;
+            const content = document.getElementById('content').value;
+
+            if (!nickname || !job || !content) {
+                alert("모든 필수 정보를 입력해주세요.");
+                return;
+            }
+
+            const requestData = { nickname, specialty: job, detail: content, timestamp: new Date().toISOString() };
+            const resultArea = document.getElementById('result-area');
+            const statusText = document.getElementById('status-text');
+            const resultContent = document.getElementById('result-content');
+            
+            resultArea.style.display = 'block';
+            statusText.textContent = "Connecting: 서버와 통신 중...";
+            resultContent.innerHTML = "<p>데이터를 전송하고 있습니다...</p>";
+
+            try {
+                const response = await fetch(SERVER_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(requestData)
+                });
+                const result = await response.json();
+                statusText.textContent = "Success: 분석 완료";
+                resultContent.innerHTML = `<p>${result.message}</p>`;
+
+            } catch (error) {
+                // 데모 결과 표시
+                setTimeout(() => {
+                    statusText.textContent = "Alert: 서버 연결 실패 (데모 모드 실행)";
+                    statusText.style.color = "orange";
+                    
+                    resultContent.innerHTML = `
+                        <p><strong>[알림]</strong> ${SERVER_URL} 주소가 설정되지 않아 데모 결과가 표시됩니다.</p>
+                        <hr>
+                        <h4>Result for ${nickname} (${job})</h4>
+                        <p>✅ <strong>강점:</strong> 입력하신 내용에서 직무에 대한 열정이 잘 드러납니다.</p>
+                        <p>💡 <strong>조언:</strong> 구체적인 경험을 조금 더 숫자로 표현해보세요.</p>
+                        
+                        <div style="margin-top: 20px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
+                            <h4 style="margin-top:0;">💭 예상 꼬리 질문 (클릭해서 답변 평가받기)</h4>
+                            <ul class="interactive-list">
+                                <li onclick="openModal('언급하신 프로젝트에서 팀원 간의 갈등은 없었나요? 어떻게 해결했나요?')">
+                                    언급하신 프로젝트에서 팀원 간의 갈등은 없었나요? 어떻게 해결했나요?
+                                </li>
+                                <li onclick="openModal('이 경험을 우리 회사의 현재 비즈니스 모델에 어떻게 적용할 수 있을까요?')">
+                                    이 경험을 우리 회사의 현재 비즈니스 모델에 어떻게 적용할 수 있을까요?
+                                </li>
+                                <li onclick="openModal('결과가 예상보다 좋지 않았다면 어떤 점을 개선했을 것 같나요?')">
+                                    결과가 예상보다 좋지 않았다면 어떤 점을 개선했을 것 같나요?
+                                </li>
+                            </ul>
+                        </div>
+                    `;
+                }, 1000);
+            }
+        }
+
+        // --- 팝업창 관련 로직 ---
+
+        function openModal(question) {
+            document.getElementById('modalQuestionText').innerText = question;
+            // 상태 초기화 (입력창 보이기, 결과 숨기기)
+            document.getElementById('modalInputArea').style.display = 'block';
+            document.getElementById('modalLoading').style.display = 'none';
+            document.getElementById('modalResult').style.display = 'none';
+            document.getElementById('modalAnswerInput').value = ""; 
+            
+            document.getElementById('answerModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('answerModal').style.display = 'none';
+        }
+
+        // 답변 평가 함수 (데모용 AI 시뮬레이션)
+        function evaluateAnswer() {
+            const answer = document.getElementById('modalAnswerInput').value;
+            if(!answer) {
+                alert("답변 내용을 입력해주세요.");
+                return;
+            }
+
+            // 1. 로딩 표시
+            document.getElementById('modalInputArea').style.display = 'none';
+            document.getElementById('modalLoading').style.display = 'block';
+
+            // 2. 1.5초 뒤 결과 표시 (AI가 생각하는 척)
+            setTimeout(() => {
+                document.getElementById('modalLoading').style.display = 'none';
+                document.getElementById('modalResult').style.display = 'block';
+
+                // 점수 랜덤 생성 (80 ~ 99점)
+                const randomScore = Math.floor(Math.random() * (99 - 80 + 1)) + 80;
+                document.getElementById('modalScore').innerText = randomScore + "점";
+
+                // 피드백 메시지 생성
+                let feedback = "";
+                if(answer.length < 30) {
+                    feedback = "📌 <strong>피드백:</strong> 답변이 다소 짧습니다. 구체적인 사례(S.T.A.R 기법)를 들어 설명을 보충하면 더 높은 점수를 받을 수 있습니다.";
+                } else {
+                    feedback = "📌 <strong>피드백:</strong> 논리적인 답변입니다! 두괄식으로 핵심을 먼저 말한 점이 좋습니다. 실제 면접에서도 이정도 길이로 자신감 있게 말씀하세요.";
+                }
+                document.getElementById('modalFeedback').innerHTML = feedback;
+
+            }, 1500);
+        }
+
+        function retryAnswer() {
+            // 다시 입력 모드로 전환
+            document.getElementById('modalResult').style.display = 'none';
+            document.getElementById('modalInputArea').style.display = 'block';
+        }
+
+        function resetForm() {
+            document.getElementById('nickname').value = '';
+            document.getElementById('job').value = '';
+            document.getElementById('content').value = '';
+            document.getElementById('profileImg').value = '';
+            document.getElementById('result-area').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
